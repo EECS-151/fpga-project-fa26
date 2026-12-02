@@ -58,18 +58,18 @@ def hex_to_serial(
     time.sleep(0.01)
 
     # So that we don't overwhelm PC's UART, split into chunks and pace
-    if chunk_size and chunk_size < len(data):
+    if chunk_size and chunk_size < len(payload):
         sent = 0
-        while sent < len(data):
-            n = min(chunk_size, len(data) - sent)
-            ser.write(data[sent : sent + n])
+        while sent < len(payload):
+            n = min(chunk_size, len(payload) - sent)
+            ser.write(payload[sent : sent + n])
             sent += n
             time.sleep(_pace_sleep_seconds(n, baud, pace_margin))
             print("Sent {:d}/{:d} bytes".format(sent, size), end="\r")
         print()
         ser.flush()
     else:
-        ser.write(data)
+        ser.write(payload)
         time.sleep(_pace_sleep_seconds(size, baud, pace_margin))
         ser.flush()
         print("Sent {:d}/{:d} bytes".format(size, size))
