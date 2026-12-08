@@ -13,8 +13,6 @@ DEFAULT_TIMEOUT_S = 120
 
 
 def leased_uart():
-    """The CPU's UART (the PMOD serial adapter) of the board `make program` leased, or None.
-    scripts/fpga_lease.sh records it in its state directory while the lease lasts."""
     if os.name == 'nt':
         return None
     state = os.environ.get('FPGA_LEASE_DIR') or f'/run/user/{os.getuid()}/fpga-lease'
@@ -53,6 +51,10 @@ def run_fpga(hex_file, port, com, timeout_s=DEFAULT_TIMEOUT_S):
     ser.timeout = 1
 
     try:
+        ser.write(b"\r")
+        time.sleep(0.05)
+        ser.reset_input_buffer()
+
         command = "jal 10000000\r"
         print("Sending command: {}".format(command))
         for char in command:
