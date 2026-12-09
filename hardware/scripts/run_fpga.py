@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Load a program through the BIOS, run it, and read the cycle and instruction counts it prints."""
 
-from hex_to_serial import hex_to_serial
 import os
 import re
 import serial
@@ -33,11 +32,30 @@ def _count(pattern, line):
     return int(m.group(1), 16) if m else None
 
 
-def run_fpga(hex_file, port, com, timeout_s=DEFAULT_TIMEOUT_S):
-    """Returns (cycle count, instruction count). Raises TimeoutError if the program hasn't printed
-    both within timeout_s of being started."""
-    hex_to_serial(hex_file, int('0x30000000', 16), port, com)
+def load_hex(ser, hex_file, addr):
+    with open(hex_file) as f:
+        program = [l.strip() for l in f if l.strip()]
+    if program and '@' in program[0]:
+        program = program[1:]  # remove first line '@0'
+    size = len(program) * 4  # in bytes
 
+    # a newline first clears any input tokens before the command
+    command = "\n\rfile {:08x} {:d} ".format(addr, size)
+    print("Sending command: {}".format(command))
+    for char in command:
+        ser.write(char.encode('ascii'))
+        time.sleep(0.01)
+
+    for inst_num, inst in enumerate(program):
+        for char in inst:
+            ser.write(char.encode('ascii'))
+            time.sleep(0.001)
+        time.sleep(0.001)
+        print("Sent {:d}/{:d} bytes".format(4 + inst_num * 4, size),
+              end='\n' if inst_num == len(program) - 1 else '\r')
+
+
+def run_fpga(hex_file, port, com, timeout_s=DEFAULT_TIMEOUT_S):
     # Windows
     if os.name == 'nt':
         ser = serial.Serial()
@@ -51,6 +69,8 @@ def run_fpga(hex_file, port, com, timeout_s=DEFAULT_TIMEOUT_S):
     ser.timeout = 1
 
     try:
+        load_hex(ser, hex_file, 0x30000000)
+
         ser.write(b"\r")
         time.sleep(0.05)
         ser.reset_input_buffer()
